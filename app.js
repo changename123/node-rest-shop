@@ -16,6 +16,9 @@ mongoose.connect(process.env.MONGODB_URI)
 
 app.use(morgan('dev'));
 
+// Udostępnienie plików z folderu uploads pod adresem /uploads
+app.use('/uploads', express.static('uploads'));
+
 // Parsowanie formularzy i JSON przed przekazaniem żądania do routera
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
