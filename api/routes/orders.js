@@ -1,43 +1,128 @@
-// api/routes/orders.js
-
 const express = require('express');
+const mongoose = require('mongoose');
+const Order = require('../models/order');
+const Product = require('../models/product');
+
 const router = express.Router();
 
-// 1. GET /orders
+// GET /orders
 router.get('/', (req, res) => {
-    res.status(200).json({
-        message: 'Orders were fetched'
-    });
+    Order.find()
+        .select('product quantity _id')
+        .exec()
+        .then((orders) => {
+            const response = {
+                count: orders.length,
+                orders: orders.map((order) => ({
+                    _id: order._id,
+                    product: order.product,
+                    quantity: order.quantity,
+                    request: {
+                        type: 'GET',
+                        url: `http://localhost:3000/orders/${order._id}`
+                    }
+                }))
+            };
+
+            res.status(200).json(response);
+        })
+        .catch((error) => {
+            console.error(error);
+            res.status(500).json({ error: error.message });
+        });
 });
 
-// 2. POST /orders
+// POST /orders
 router.post('/', (req, res) => {
-    const order = {
-        productId: req.body.productID,
-        quantity: req.body.quantity
-    };
+    Product.findById(req.body.productID)
+        .then((product) => {
+            if (!product) {
+                return res.status(404).json({
+                    message: 'Product not found'
+                });
+            }
 
-    res.status(201).json({
-        message: 'Order was created',
-        order: order
-    });
+            const order = new Order({
+                _id: new mongoose.Types.ObjectId(),
+                product: product._id,
+                quantity: req.body.quantity
+            });
+
+            return order.save()
+                .then((result) => {
+                    res.status(201).json({
+                        message: 'Order stored',
+                        createdOrder: {
+                            _id: result._id,
+                            product: result.product,
+                            quantity: result.quantity
+                        },
+                        request: {
+                            type: 'GET',
+                            url: `http://localhost:3000/orders/${result._id}`
+                        }
+                    });
+                });
+        })
+        .catch((error) => {
+            console.error(error);
+            res.status(500).json({ error: error.message });
+        });
 });
 
-// 3. GET /orders/:orderID
+// GET /orders/:orderID
 router.get('/:orderID', (req, res) => {
-    const id = req.params.orderID;
+    Order.findById(req.params.orderID)
+        .exec()
+        .then((order) => {
+            if (!order) {
+                return res.status(404).json({
+                    message: 'Order not found'
+                });
+            }
 
-    res.status(200).json({
-        message: 'Order details',
-        orderId: id
-    });
+            res.status(200).json({
+                order: order,
+                request: {
+                    type: 'GET',
+                    url: 'http://localhost:3000/orders'
+                }
+            });
+        })
+        .catch((error) => {
+            console.error(error);
+            res.status(500).json({ error: error.message });
+        });
 });
 
-// 4. DELETE /orders/:orderID
+// DELETE /orders/:orderID
 router.delete('/:orderID', (req, res) => {
-    res.status(200).json({
-        message: 'Order deleted'
-    });
+    Order.deleteOne({ _id: req.params.orderID })
+        .exec()
+        .then((result) => {
+            if (result.deletedCount === 0) {
+                return res.status(404).json({
+                    message: 'Order not found'
+                });
+            }
+
+            res.status(200).json({
+                message: 'Order deleted',
+                request: {
+                    type: 'POST',
+                    description: 'Create new order',
+                    url: 'http://localhost:3000/orders',
+                    body: {
+                        productID: 'ID',
+                        quantity: 'Number'
+                    }
+                }
+            });
+        })
+        .catch((error) => {
+            console.error(error);
+            res.status(500).json({ error: error.message });
+        });
 });
 
 module.exports = router;
