@@ -6,30 +6,30 @@ const Product = require('../models/product');
 const router = express.Router();
 
 // GET /orders
-router.get('/', (req, res) => {
-    Order.find()
-        .select('product quantity _id')
-        .exec()
-        .then((orders) => {
-            const response = {
-                count: orders.length,
-                orders: orders.map((order) => ({
-                    _id: order._id,
-                    product: order.product,
-                    quantity: order.quantity,
-                    request: {
-                        type: 'GET',
-                        url: `http://localhost:3000/orders/${order._id}`
-                    }
-                }))
-            };
+router.get('/', async (req, res) => {
+    try {
+        const orders = await Order.find()
+            .select('product quantity _id')
+            .populate('product', 'name price');
 
-            res.status(200).json(response);
-        })
-        .catch((error) => {
-            console.error(error);
-            res.status(500).json({ error: error.message });
-        });
+        const response = {
+            count: orders.length,
+            orders: orders.map((order) => ({
+                _id: order._id,
+                product: order.product,
+                quantity: order.quantity,
+                request: {
+                    type: 'GET',
+                    url: `http://localhost:3000/orders/${order._id}`
+                }
+            }))
+        };
+
+        res.status(200).json(response);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: error.message });
+    }
 });
 
 // POST /orders
@@ -71,28 +71,29 @@ router.post('/', (req, res) => {
 });
 
 // GET /orders/:orderID
-router.get('/:orderID', (req, res) => {
-    Order.findById(req.params.orderID)
-        .exec()
-        .then((order) => {
-            if (!order) {
-                return res.status(404).json({
-                    message: 'Order not found'
-                });
-            }
+router.get('/:orderID', async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.orderID)
+            .select('product quantity _id')
+            .populate('product', 'name price');
 
-            res.status(200).json({
-                order: order,
-                request: {
-                    type: 'GET',
-                    url: 'http://localhost:3000/orders'
-                }
+        if (!order) {
+            return res.status(404).json({
+                message: 'Order not found'
             });
-        })
-        .catch((error) => {
-            console.error(error);
-            res.status(500).json({ error: error.message });
+        }
+
+        res.status(200).json({
+            order: order,
+            request: {
+                type: 'GET',
+                url: 'http://localhost:3000/orders'
+            }
         });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: error.message });
+    }
 });
 
 // DELETE /orders/:orderID
